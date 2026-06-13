@@ -25,8 +25,14 @@ export default function VideoRenderer({ photos, musicFile, presetUrl }) {
       let audioSource = musicFile
       if (!audioSource && presetUrl) {
         setProgress({ stage: 'preparing', percent: 0 })
-        const res = await fetch(presetUrl)
-        audioSource = await res.blob()
+        try {
+          const res = await fetch(presetUrl, { mode: 'cors' })
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          audioSource = await res.blob()
+        } catch (e) {
+          console.warn('Preset music fetch failed, rendering without audio:', e)
+          audioSource = null
+        }
       }
 
       const url = await renderVideo({
@@ -39,7 +45,13 @@ export default function VideoRenderer({ photos, musicFile, presetUrl }) {
       setStatus('done')
     } catch (err) {
       console.error(err)
-      setError(err.message || 'Render failed')
+      const msg = err.message || 'Render failed'
+      const isFetchErr = msg === 'Failed to fetch' || msg.includes('NetworkError')
+      setError(
+        isFetchErr
+          ? 'Could not load the video encoder. Check your internet connection and try again.'
+          : msg
+      )
       setStatus('error')
     }
   }
