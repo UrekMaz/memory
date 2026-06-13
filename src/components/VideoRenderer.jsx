@@ -3,12 +3,13 @@ import { renderVideo } from '../lib/ffmpegRender.js'
 
 const STAGE_LABELS = {
   preparing: 'Preparing photos…',
+  generating: 'Generating music…',
   encoding: 'Encoding video…',
   done: 'Done!',
 }
 
-export default function VideoRenderer({ photos, musicFile, presetUrl }) {
-  const [status, setStatus] = useState(null) // null | 'loading' | 'rendering' | 'done' | 'error'
+export default function VideoRenderer({ photos, musicFile, musicStyle }) {
+  const [status, setStatus] = useState(null)
   const [progress, setProgress] = useState({ stage: '', percent: 0 })
   const [videoUrl, setVideoUrl] = useState(null)
   const [error, setError] = useState(null)
@@ -23,16 +24,12 @@ export default function VideoRenderer({ photos, musicFile, presetUrl }) {
 
     try {
       let audioSource = musicFile
-      if (!audioSource && presetUrl) {
-        setProgress({ stage: 'preparing', percent: 0 })
-        try {
-          const res = await fetch(presetUrl, { mode: 'cors' })
-          if (!res.ok) throw new Error(`HTTP ${res.status}`)
-          audioSource = await res.blob()
-        } catch (e) {
-          console.warn('Preset music fetch failed, rendering without audio:', e)
-          audioSource = null
-        }
+
+      if (!audioSource && musicStyle) {
+        setProgress({ stage: 'generating', percent: 0 })
+        const { generateMusic } = await import('../lib/musicGen.js')
+        const totalDuration = photos.length * 4 + 10
+        audioSource = await generateMusic(totalDuration, musicStyle)
       }
 
       const url = await renderVideo({
@@ -109,11 +106,7 @@ export default function VideoRenderer({ photos, musicFile, presetUrl }) {
 
       {status === 'done' && videoUrl && (
         <div className="space-y-3">
-          <video
-            src={videoUrl}
-            controls
-            className="w-full rounded-xl"
-          />
+          <video src={videoUrl} controls className="w-full rounded-xl" />
           <div className="flex gap-3">
             <button
               onClick={handleDownload}

@@ -12,7 +12,7 @@ export default function App() {
   const [mood, setMood] = useState('nostalgic')
   const [occasion, setOccasion] = useState('just because')
   const [musicFile, setMusicFile] = useState(null)
-  const [presetUrl, setPresetUrl] = useState(null)
+  const [musicStyle, setMusicStyle] = useState(null)
 
   const handleMoodChange = (patch) => {
     if (patch.relation) setRelation(patch.relation)
@@ -71,9 +71,9 @@ export default function App() {
           <Section label="3 — Music">
             <MusicSelector
               musicFile={musicFile}
-              presetUrl={presetUrl}
+              musicStyle={musicStyle}
               onMusicFile={setMusicFile}
-              onPresetUrl={setPresetUrl}
+              onMusicStyle={setMusicStyle}
             />
           </Section>
         )}
@@ -84,7 +84,7 @@ export default function App() {
             <VideoRenderer
               photos={photos}
               musicFile={musicFile}
-              presetUrl={presetUrl}
+              musicStyle={musicStyle}
             />
           </Section>
         )}

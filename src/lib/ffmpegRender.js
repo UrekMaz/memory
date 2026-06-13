@@ -45,7 +45,8 @@ export async function renderVideo({ photos, musicFile, duration, onProgress }) {
   onProgress?.({ stage: 'preparing', percent: 0 })
 
   const N = photos.length
-  const secPerPhoto = Math.max(2, Math.floor(duration / N))
+  // Need ≥ 3s per photo so a 1s transition doesn't consume more than a third of any clip
+  const secPerPhoto = Math.max(3, Math.floor(duration / N))
 
   // Write photo frames
   for (let i = 0; i < N; i++) {
@@ -70,22 +71,32 @@ export async function renderVideo({ photos, musicFile, duration, onProgress }) {
     ...photos.flatMap((_, i) => ['-loop', '1', '-t', String(secPerPhoto), '-i', `cap${String(i).padStart(3, '0')}.png`]),
   ]
 
-  // Per-photo filter: scale → zoompan → overlay caption bar at bottom
+  // Per-photo filter: scale to 1280×720, overlay caption bar.
+  // zoompan removed — it produces fractional-pixel jitter in FFmpeg WASM (visible shaking).
+  // The xfade transitions below provide all the visual motion between photos.
   const vfParts = photos.map((_, i) =>
-    `[${i}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,` +
-    `zoompan=z='min(zoom+0.0015,1.5)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${secPerPhoto * 25}:s=1280x720[scaled${i}];` +
+    `[${i}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[scaled${i}];` +
     `[scaled${i}][${N + i}:v]overlay=0:main_h-overlay_h[v${i}]`
   )
 
-  // xfade chain — offset = (k+1)*(secPerPhoto-0.5) is the correct accumulated offset
+  // Cycle through a variety of xfade transitions across photo pairs
+  const TRANSITIONS = [
+    'fade', 'wipeleft', 'wiperight', 'wipeup', 'wipedown',
+    'slideleft', 'slideright', 'fadeblack', 'fadewhite', 'dissolve',
+  ]
+  const transition = k => TRANSITIONS[k % TRANSITIONS.length]
+
+  // xfade chain — 1s transitions so they're clearly visible
+  // offset = (k+1)*(secPerPhoto - TRANS_DUR) accounts for the accumulated overlap at each step
+  const TRANS_DUR = 1.0
   let filterComplex = vfParts.join('; ')
   if (N === 1) {
     filterComplex += '; [v0]null[vout]'
   } else {
-    const xOff = k => ((k + 1) * (secPerPhoto - 0.5)).toFixed(3)
-    filterComplex += `; [v0][v1]xfade=transition=fade:duration=0.5:offset=${xOff(0)}[x0]`
+    const xOff = k => ((k + 1) * (secPerPhoto - TRANS_DUR)).toFixed(3)
+    filterComplex += `; [v0][v1]xfade=transition=${transition(0)}:duration=${TRANS_DUR}:offset=${xOff(0)}[x0]`
     for (let k = 1; k < N - 1; k++) {
-      filterComplex += `; [x${k - 1}][v${k + 1}]xfade=transition=fade:duration=0.5:offset=${xOff(k)}[x${k}]`
+      filterComplex += `; [x${k - 1}][v${k + 1}]xfade=transition=${transition(k)}:duration=${TRANS_DUR}:offset=${xOff(k)}[x${k}]`
     }
     filterComplex += `; [x${N - 2}]null[vout]`
   }
@@ -97,9 +108,11 @@ export async function renderVideo({ photos, musicFile, duration, onProgress }) {
 
   if (musicFile) {
     const musicArr = await fetchFile(musicFile)
-    await ff.writeFile('music.mp3', musicArr)
+    const musicExt = musicFile.type?.includes('wav') ? 'wav' : 'mp3'
+    const musicName = `music.${musicExt}`
+    await ff.writeFile(musicName, musicArr)
     await ff.exec([
-      ...inputArgs, '-i', 'music.mp3',
+      ...inputArgs, '-i', musicName,
       '-filter_complex', filterComplex,
       '-map', '[vout]', '-map', `${musicIdx}:a`,
       '-c:v', 'libx264', '-c:a', 'aac',
