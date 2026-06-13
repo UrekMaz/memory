@@ -13,6 +13,7 @@ export default function App() {
   const [occasion, setOccasion] = useState('just because')
   const [musicFile, setMusicFile] = useState(null)
   const [musicStyle, setMusicStyle] = useState(null)
+  const [musicTrim, setMusicTrim] = useState(null)
 
   const handleMoodChange = (patch) => {
     if (patch.relation) setRelation(patch.relation)
@@ -153,6 +154,7 @@ export default function App() {
                   musicStyle={musicStyle}
                   onMusicFile={setMusicFile}
                   onMusicStyle={setMusicStyle}
+                  onMusicTrim={setMusicTrim}
                 />
               </Card>
 
@@ -161,6 +163,7 @@ export default function App() {
                   photos={photos}
                   musicFile={musicFile}
                   musicStyle={musicStyle}
+                  musicTrim={musicTrim}
                 />
               </Card>
             </>

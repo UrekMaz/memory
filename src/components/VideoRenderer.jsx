@@ -9,7 +9,7 @@ const STAGE_LABELS = {
   done: 'Done!',
 }
 
-export default function VideoRenderer({ photos, musicFile, musicStyle }) {
+export default function VideoRenderer({ photos, musicFile, musicStyle, musicTrim }) {
   const [status, setStatus] = useState(null)
   const [progress, setProgress] = useState({ stage: '', percent: 0 })
   const [videoUrl, setVideoUrl] = useState(null)
@@ -54,6 +54,7 @@ export default function VideoRenderer({ photos, musicFile, musicStyle }) {
         musicFile: audioSource,
         duration: photos.length * 4,
         secPerPhoto,
+        audioTrim: musicFile ? musicTrim : null,
         onProgress: (p) => setProgress(p),
       })
       setVideoUrl(url)

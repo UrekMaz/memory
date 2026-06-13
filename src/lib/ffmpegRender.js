@@ -39,7 +39,7 @@ async function makeCaptionBar(text, width = 1280, height = 80) {
   })
 }
 
-export async function renderVideo({ photos, musicFile, duration, secPerPhoto: secPerPhotoOverride, onProgress }) {
+export async function renderVideo({ photos, musicFile, duration, secPerPhoto: secPerPhotoOverride, audioTrim, onProgress }) {
   const ff = await loadFFmpeg((p) => onProgress?.({ stage: 'encoding', percent: p }))
 
   onProgress?.({ stage: 'preparing', percent: 0 })
@@ -110,10 +110,18 @@ export async function renderVideo({ photos, musicFile, duration, secPerPhoto: se
     const musicExt = musicFile.type?.includes('wav') ? 'wav' : 'mp3'
     const musicName = `music.${musicExt}`
     await ff.writeFile(musicName, musicArr)
+
+    let audioMap = `${musicIdx}:a`
+    if (audioTrim) {
+      filterComplex +=
+        `; [${musicIdx}:a]atrim=start=${audioTrim.start.toFixed(3)}:end=${audioTrim.end.toFixed(3)},asetpts=PTS-STARTPTS[atrimmed]`
+      audioMap = '[atrimmed]'
+    }
+
     await ff.exec([
       ...inputArgs, '-i', musicName,
       '-filter_complex', filterComplex,
-      '-map', '[vout]', '-map', `${musicIdx}:a`,
+      '-map', '[vout]', '-map', audioMap,
       '-c:v', 'libx264', '-c:a', 'aac',
       '-shortest', '-t', String(totalDuration),
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
