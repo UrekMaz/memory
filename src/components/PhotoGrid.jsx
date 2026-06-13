@@ -1,16 +1,9 @@
 import React from 'react'
 import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
 } from '@dnd-kit/core'
 import {
-  SortableContext,
-  rectSortingStrategy,
-  useSortable,
-  arrayMove,
+  SortableContext, rectSortingStrategy, useSortable, arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
@@ -18,38 +11,75 @@ function SortablePhoto({ photo, onRemove, onCaptionChange }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: photo.id })
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  }
-
   return (
     <div
       ref={setNodeRef}
-      style={style}
-      className="relative group rounded-xl overflow-hidden bg-white/5"
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.45 : 1,
+        borderRadius: '0.75rem',
+        overflow: 'hidden',
+        border: '1px solid rgba(200,144,106,0.12)',
+        background: 'rgba(255,248,240,0.03)',
+        position: 'relative',
+      }}
+      className="group"
     >
-      <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing">
+      <div {...attributes} {...listeners} style={{ cursor: 'grab' }}>
         <img
           src={photo.url}
           alt=""
-          className="w-full h-36 object-cover"
+          style={{ width: '100%', height: '9rem', objectFit: 'cover', display: 'block' }}
           draggable={false}
         />
       </div>
+
+      {/* Remove button */}
       <button
         onClick={() => onRemove(photo.id)}
-        className="absolute top-1 right-1 bg-black/60 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+        style={{
+          position: 'absolute',
+          top: '0.4rem',
+          right: '0.4rem',
+          width: '1.4rem',
+          height: '1.4rem',
+          borderRadius: '50%',
+          background: 'rgba(10,8,6,0.75)',
+          border: '1px solid rgba(200,144,106,0.3)',
+          color: 'rgba(240,226,208,0.7)',
+          fontSize: '0.75rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          opacity: 0,
+          transition: 'opacity 0.15s',
+        }}
+        className="group-hover:!opacity-100"
+        onMouseOver={e => e.currentTarget.style.opacity = 1}
+        onMouseOut={e => e.currentTarget.style.opacity = 0}
       >
         ×
       </button>
+
       <input
         type="text"
         value={photo.caption}
         onChange={(e) => onCaptionChange(photo.id, e.target.value)}
         placeholder="Caption…"
-        className="w-full bg-black/60 text-white text-xs px-2 py-1 outline-none placeholder-white/30 focus:bg-black/80"
+        style={{
+          width: '100%',
+          background: 'rgba(10,8,6,0.6)',
+          color: 'rgba(240,226,208,0.75)',
+          fontSize: '0.7rem',
+          fontFamily: "'Playfair Display', Georgia, serif",
+          fontStyle: 'italic',
+          padding: '0.35rem 0.55rem',
+          outline: 'none',
+          border: 'none',
+          letterSpacing: '0.01em',
+        }}
       />
     </div>
   )
@@ -68,23 +98,20 @@ export default function PhotoGrid({ photos, setPhotos }) {
     }
   }
 
-  const removePhoto = (id) => setPhotos((prev) => prev.filter((p) => p.id !== id))
-
-  const updateCaption = (id, caption) =>
-    setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, caption } : p)))
-
   if (photos.length === 0) return null
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={photos.map((p) => p.id)} strategy={rectSortingStrategy}>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.6rem', marginTop: '0.9rem' }}>
           {photos.map((photo) => (
             <SortablePhoto
               key={photo.id}
               photo={photo}
-              onRemove={removePhoto}
-              onCaptionChange={updateCaption}
+              onRemove={(id) => setPhotos((prev) => prev.filter((p) => p.id !== id))}
+              onCaptionChange={(id, caption) =>
+                setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, caption } : p)))
+              }
             />
           ))}
         </div>

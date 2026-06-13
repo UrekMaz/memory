@@ -1,13 +1,26 @@
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #0f0f0f;
-  color: #f0f0f0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 300;
+  background: #0a0806;
+  color: #f0e2d0;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* Film-grain overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='200' height='200' filter='url(%23g)'/></svg>");
+  opacity: 0.035;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.font-display { font-family: 'Playfair Display', Georgia, serif; }

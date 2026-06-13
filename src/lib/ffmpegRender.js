@@ -39,14 +39,13 @@ async function makeCaptionBar(text, width = 1280, height = 80) {
   })
 }
 
-export async function renderVideo({ photos, musicFile, duration, onProgress }) {
+export async function renderVideo({ photos, musicFile, duration, secPerPhoto: secPerPhotoOverride, onProgress }) {
   const ff = await loadFFmpeg((p) => onProgress?.({ stage: 'encoding', percent: p }))
 
   onProgress?.({ stage: 'preparing', percent: 0 })
 
   const N = photos.length
-  // Need ≥ 3s per photo so a 1s transition doesn't consume more than a third of any clip
-  const secPerPhoto = Math.max(3, Math.floor(duration / N))
+  const secPerPhoto = secPerPhotoOverride ?? Math.max(3, Math.floor(duration / N))
 
   // Write photo frames
   for (let i = 0; i < N; i++) {
