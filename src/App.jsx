@@ -5,6 +5,8 @@ import MoodSelector from './components/MoodSelector.jsx'
 import MusicSelector from './components/MusicSelector.jsx'
 import VideoRenderer from './components/VideoRenderer.jsx'
 import { assignCaptionsToPhotos } from './lib/captions.js'
+import VoiceRecorder from './components/VoiceRecorder'
+import { generateStory } from './lib/generateStory.js'
 
 export default function App() {
   const [photos, setPhotos] = useState([])
@@ -14,6 +16,9 @@ export default function App() {
   const [musicFile, setMusicFile] = useState(null)
   const [musicStyle, setMusicStyle] = useState(null)
   const [musicTrim, setMusicTrim] = useState(null)
+  const [voiceBlob, setVoiceBlob] = useState(null)
+  const [isGeneratingStory, setIsGeneratingStory] = useState(false)
+  const [storyResult, setStoryResult] = useState(null) // { title, captions, ending }
 
   const handleMoodChange = (patch) => {
     if (patch.relation) setRelation(patch.relation)
@@ -26,6 +31,38 @@ export default function App() {
       const combined = [...prev, ...newPhotos]
       return assignCaptionsToPhotos(combined, relation, mood)
     })
+  }
+
+  async function handleGenerateStory() {
+    if (!voiceBlob || photos.length === 0) return
+
+    try {
+      setIsGeneratingStory(true)
+
+      const result = await generateStory({
+        audioBlob: voiceBlob,
+        relation,
+        mood,
+        occasion,
+        photoCount: photos.length,
+      })
+
+      console.log('Story result:', result)
+      setStoryResult(result)
+
+      // Assign captions back onto photos
+      setPhotos((prev) =>
+        prev.map((photo, i) => ({
+          ...photo,
+          caption: result.captions?.[i] ?? photo.caption,
+        }))
+      )
+    } catch (err) {
+      console.error('generateStory failed:', err)
+      alert('Could not generate story: ' + err.message)
+    } finally {
+      setIsGeneratingStory(false)
+    }
   }
 
   useEffect(() => {
@@ -62,7 +99,6 @@ export default function App() {
       >
         {/* ── LEFT COLUMN: header + photos ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Header */}
           <header style={{ paddingBottom: '0.25rem' }}>
             <p
               style={{
@@ -102,7 +138,6 @@ export default function App() {
             </p>
           </header>
 
-          {/* Photos card */}
           <Card step="01" label="Photos">
             <PhotoUpload onAdd={handleAddPhotos} />
             {hasPhotos && (
@@ -148,7 +183,99 @@ export default function App() {
                 />
               </Card>
 
-              <Card step="03" label="Soundtrack">
+              {/* ── Step 03: Tell The Story ── */}
+              <Card step="03" label="Tell The Story">
+                <VoiceRecorder onRecordingDone={setVoiceBlob} />
+
+                {voiceBlob && (
+                  <div style={{ marginTop: '0.75rem' }}>
+                    <p style={{
+                      fontSize: '0.72rem',
+                      color: 'rgba(200,144,106,0.7)',
+                      marginBottom: '0.5rem',
+                      letterSpacing: '0.03em',
+                    }}>
+                      Recording captured ✓
+                    </p>
+                    <audio
+                      controls
+                      src={URL.createObjectURL(voiceBlob)}
+                      style={{ width: '100%', marginBottom: '0.75rem' }}
+                    />
+
+                    {/* Story result preview */}
+                    {storyResult && (
+                      <div style={{
+                        background: 'rgba(200,144,106,0.06)',
+                        border: '1px solid rgba(200,144,106,0.15)',
+                        borderRadius: '0.6rem',
+                        padding: '0.85rem 1rem',
+                        marginBottom: '0.75rem',
+                      }}>
+                        {storyResult.title && (
+                          <p style={{
+                            fontSize: '0.8rem',
+                            color: 'rgba(200,144,106,0.9)',
+                            fontStyle: 'italic',
+                            marginBottom: '0.4rem',
+                          }}>
+                            {storyResult.title}
+                          </p>
+                        )}
+                        <p style={{
+                          fontSize: '0.7rem',
+                          color: 'rgba(240,226,208,0.5)',
+                          lineHeight: 1.5,
+                          margin: 0,
+                        }}>
+                          {storyResult.captions?.length} captions added to your photos ✓
+                        </p>
+                        {storyResult.ending && (
+                          <p style={{
+                            fontSize: '0.7rem',
+                            color: 'rgba(240,226,208,0.4)',
+                            fontStyle: 'italic',
+                            marginTop: '0.4rem',
+                            marginBottom: 0,
+                          }}>
+                            "{storyResult.ending}"
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      onClick={handleGenerateStory}
+                      disabled={isGeneratingStory}
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        borderRadius: '0.7rem',
+                        border: '1px solid rgba(200,144,106,0.35)',
+                        background: isGeneratingStory
+                          ? 'rgba(200,144,106,0.06)'
+                          : 'rgba(200,144,106,0.14)',
+                        color: isGeneratingStory
+                          ? 'rgba(240,226,208,0.3)'
+                          : '#f0e2d0',
+                        cursor: isGeneratingStory ? 'not-allowed' : 'pointer',
+                        fontSize: '0.78rem',
+                        letterSpacing: '0.04em',
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      {isGeneratingStory
+                        ? 'Generating captions…'
+                        : storyResult
+                          ? 'Regenerate captions'
+                          : 'Generate memory story →'}
+                    </button>
+                  </div>
+                )}
+              </Card>
+
+              {/* ── Step 04: Soundtrack ── */}
+              <Card step="04" label="Soundtrack">
                 <MusicSelector
                   musicFile={musicFile}
                   musicStyle={musicStyle}
@@ -158,12 +285,14 @@ export default function App() {
                 />
               </Card>
 
-              <Card step="04" label="Create">
+              {/* ── Step 05: Create ── */}
+              <Card step="05" label="Create">
                 <VideoRenderer
                   photos={photos}
                   musicFile={musicFile}
                   musicStyle={musicStyle}
                   musicTrim={musicTrim}
+                  voiceBlob={voiceBlob}
                 />
               </Card>
             </>
@@ -196,7 +325,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Responsive: collapse to single column below 768px */}
       <style>{`
         @media (max-width: 768px) {
           .layout-grid {
