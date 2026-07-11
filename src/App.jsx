@@ -110,7 +110,7 @@ export default function App() {
                 fontFamily: 'Inter, system-ui',
               }}
             >
-              memory reel
+              memory reel • Beta
             </p>
             <h1
               className="font-display"
